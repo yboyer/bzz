@@ -201,7 +201,7 @@ private val alignedTextButton =
 fun Confirm(
     label: String,
     detail: String,
-    modifier: Modifier = alignedTextButton,
+    modifier: Modifier,
     icon: ImageVector? = null,
     action: () -> Unit,
 ) {
@@ -1329,6 +1329,7 @@ fun ServiceStatus() {
                         if (active) tr("Bzz is active", "Bzz actif")
                         else tr("Bzz is off", "Bzz désactivé"),
                         c.enabled,
+                        modifier = full,
                     )
             }
             FadingContent(if (active || waiting) null else c.enabled) { enabled ->

@@ -138,10 +138,10 @@ fun FormActions(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun Panel(contentModifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(content: @Composable ColumnScope.() -> Unit) {
     Surface(full, shape = RoundedCornerShape(24.dp), color = colors.surface) {
         Column(
-            contentModifier.padding(18.dp),
+            Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
@@ -187,7 +187,7 @@ fun Toggle(
 fun ToggleRow(
     label: String,
     on: Boolean,
-    modifier: Modifier = full,
+    modifier: Modifier,
     colors: SwitchColors = toggleColors(),
 ) {
     Row(
