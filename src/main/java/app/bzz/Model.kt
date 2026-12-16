@@ -68,18 +68,28 @@ data class Group(
     val pattern: String = "double",
     val enabled: Boolean = true,
     val delay: Int? = null,
-    val mode: Mode? = null,
-    val strength: Int? = null,
+    val mode: Mode = Mode.SOFT,
+    val strength: Int = 50,
 ) : java.io.Serializable {
     val title
         get() = if (key == "default") tr("Default", "Par défaut") else name
+
+    fun vibrationScale(unlocked: Boolean, amplitude: Boolean): Int? =
+        when {
+            !enabled -> null
+            !unlocked -> 100
+            mode == Mode.OFF -> null
+            mode == Mode.SOFT && amplitude -> strength
+            else -> 100
+        }
 }
+
+const val VIBRATION_PAUSE_MS = 50
+const val DEFAULT_FIXED_DELAY_MS = 1000
 
 data class Config(
     val enabled: Boolean = true,
-    val delay: Int = 1000,
-    val mode: Mode = Mode.SOFT,
-    val strength: Int = 50,
+    val delay: Int? = null, // null waits for the pattern to finish, then adds a short pause.
     val history: Boolean = true,
     val groups: List<Group> = listOf(Group()),
     val assignments: Map<String, String> = emptyMap(),
@@ -102,11 +112,9 @@ data class Config(
 
     fun encode() =
         JSONObject()
-            .put("version", 1)
+            .put("version", 2)
             .put("enabled", enabled)
-            .put("delay", delay)
-            .put("mode", mode.name)
-            .put("strength", strength)
+            .put("delay", delay ?: JSONObject.NULL)
             .put("history", history)
             .put("assignments", JSONObject(assignments))
             .put(
@@ -119,7 +127,7 @@ data class Config(
                             .put("pattern", g.pattern)
                             .put("enabled", g.enabled)
                             .put("delay", g.delay)
-                            .put("mode", g.mode?.name)
+                            .put("mode", g.mode.name)
                             .put("strength", g.strength)
                     }
                 ),
@@ -145,7 +153,11 @@ data class Config(
 
 fun decode(raw: String): Config {
     val json = JSONObject(raw)
-    require(json.getInt("version") == 1)
+    val version = json.getInt("version")
+    require(version in 1..2)
+    val legacyMode = if (version == 1) Mode.valueOf(json.getString("mode")) else null
+    val legacyStrength = if (version == 1) json.getInt("strength") else null
+    require(legacyStrength == null || legacyStrength in 1..100)
     fun <T> JSONArray.read(block: (JSONObject) -> T) = List(length()) { block(getJSONObject(it)) }
     val groups =
         json.getJSONArray("groups").read { g ->
@@ -155,8 +167,10 @@ fun decode(raw: String): Config {
                 g.getString("pattern"),
                 g.getBoolean("enabled"),
                 if (g.has("delay")) g.getInt("delay") else null,
-                if (g.has("mode")) Mode.valueOf(g.getString("mode")) else null,
-                if (g.has("strength")) g.getInt("strength") else null,
+                if (legacyMode != null && !g.has("mode")) legacyMode
+                else Mode.valueOf(g.getString("mode")),
+                if (legacyStrength != null && !g.has("strength")) legacyStrength
+                else g.getInt("strength"),
             )
         }
     val custom =
@@ -178,15 +192,13 @@ fun decode(raw: String): Config {
     val c =
         Config(
             json.getBoolean("enabled"),
-            json.getInt("delay"),
-            Mode.valueOf(json.getString("mode")),
-            json.getInt("strength"),
+            if (json.has("delay") && json.isNull("delay")) null else json.getInt("delay"),
             json.getBoolean("history"),
             groups,
             map.keys().asSequence().associateWith { map.getString(it) },
             custom,
         )
-    require(c.delay in 0..60000 && c.strength in 1..100)
+    require(c.delay == null || c.delay in 0..60000)
     require(groups.first().key == "default" && groups.distinctBy { it.key }.size == groups.size)
     require(c.patterns.distinctBy { it.key }.size == c.patterns.size)
     require(custom.all { it.key.isNotBlank() && it.name.isNotBlank() })
@@ -195,7 +207,7 @@ fun decode(raw: String): Config {
             it.key.isNotBlank() &&
                 it.title.isNotBlank() &&
                 (it.delay ?: 0) in 0..60000 &&
-                (it.strength ?: 50) in 1..100
+                it.strength in 1..100
         )
         c.pattern(it)
     }
@@ -227,34 +239,42 @@ data class Alert(
 )
 
 class Engine {
-    private val last = mutableMapOf<String, Long>()
+    private val lastEnd = mutableMapOf<String, Long>()
     private var active: String? = null
+    private var activeApp: String? = null
     private var until = 0L
 
     fun reset() {
         active = null
-        last.clear()
+        activeApp = null
+        lastEnd.clear()
     }
 
     fun notify(c: Config, a: Alert, play: (Pattern, Int) -> Boolean): Result {
         val g = c.group(a.pkg)
-        val mode = if (a.unlocked) g.mode ?: c.mode else Mode.NORMAL
+        val scale = g.vibrationScale(a.unlocked, a.amplitude)
+        val delay = g.delay ?: c.delay
         when {
             !c.enabled -> return Result.DISABLED
             a.silent -> return Result.SILENT
             a.allowed != true -> return Result.FILTERED
             a.quiet -> return Result.QUIET
             !g.enabled -> return Result.GROUP_OFF
-            mode == Mode.OFF -> return Result.UNLOCKED
-            last[a.pkg]?.let { a.now - it < (g.delay ?: c.delay) } == true -> return Result.DELAY
+            scale == null -> return Result.UNLOCKED
             active == g.key && until > a.now -> return Result.BUSY
+            delay != null && lastEnd[a.pkg]?.let { a.now < it + delay } == true ->
+                return Result.DELAY
+            delay == null && active == g.key && a.now < until + VIBRATION_PAUSE_MS ->
+                return Result.DELAY
         }
         val p = c.pattern(g)
-        val scale = if (mode == Mode.SOFT && a.amplitude) g.strength ?: c.strength else 100
         if (!play(p, scale)) return Result.FAILED
+        // A new vibration interrupts the previous pattern.
+        if (a.now < until) activeApp?.let { lastEnd[it] = a.now }
+        activeApp = a.pkg
         active = g.key
         until = a.now + p.pulses.sumOf { it.gap + it.ms }
-        last[a.pkg] = a.now
+        lastEnd[a.pkg] = until
         return Result.REQUESTED
     }
 }

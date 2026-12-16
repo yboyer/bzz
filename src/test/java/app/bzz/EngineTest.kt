@@ -17,6 +17,16 @@ class EngineTest {
         }
 
     @Test
+    fun groupPreviewUsesAlertIntensity() {
+        val soft = group.copy(mode = Mode.SOFT, strength = 27)
+        assertEquals(27, soft.vibrationScale(true, true))
+        assertEquals(100, soft.vibrationScale(true, false))
+        assertEquals(100, soft.vibrationScale(false, true))
+        assertNull(soft.copy(mode = Mode.OFF).vibrationScale(true, true))
+        assertNull(soft.copy(enabled = false).vibrationScale(false, true))
+    }
+
+    @Test
     fun failClosed() {
         assertEquals(Result.SILENT, send(alert.copy(silent = true)))
         assertEquals(Result.FILTERED, send(alert.copy(allowed = null)))
@@ -27,12 +37,40 @@ class EngineTest {
     }
 
     @Test
-    fun sameGroupAndCooldown() {
+    fun defaultDelayEndsFiftyMillisecondsAfterThePattern() {
         assertEquals(Result.REQUESTED, send())
-        assertEquals(Result.BUSY, send(alert.copy(pkg = "calendar", now = 50)))
-        assertEquals(Result.REQUESTED, send(alert.copy(pkg = "calendar", now = 300)))
-        assertEquals(Result.DELAY, send(alert.copy(now = 999)))
-        assertEquals(Result.REQUESTED, send(alert.copy(now = 1000)))
+        assertEquals(Result.BUSY, send(alert.copy(now = 299)))
+        assertEquals(Result.DELAY, send(alert.copy(now = 300)))
+        assertEquals(Result.DELAY, send(alert.copy(pkg = "calendar", now = 349)))
+        assertEquals(Result.REQUESTED, send(alert.copy(now = 350)))
+    }
+
+    @Test
+    fun fixedDelayStartsAtPatternEndPerApp() {
+        val fixed = config.copy(delay = 1000)
+        assertEquals(Result.REQUESTED, send(c = fixed))
+        assertEquals(Result.BUSY, send(alert.copy(pkg = "calendar", now = 50), fixed))
+        assertEquals(Result.REQUESTED, send(alert.copy(pkg = "calendar", now = 300), fixed))
+        assertEquals(Result.DELAY, send(alert.copy(now = 1299), fixed))
+        assertEquals(Result.REQUESTED, send(alert.copy(now = 1300), fixed))
+    }
+
+    @Test
+    fun groupDelayStartsAtPatternEnd() {
+        val c = config.copy(delay = 1000, groups = listOf(Group(delay = 80), group))
+        assertEquals(Result.REQUESTED, send(c = c))
+        assertEquals(Result.BUSY, send(alert.copy(now = 299), c))
+        assertEquals(Result.DELAY, send(alert.copy(now = 379), c))
+        assertEquals(Result.REQUESTED, send(alert.copy(now = 380), c))
+    }
+
+    @Test
+    fun fixedDelayStartsWhenAnotherGroupInterrupts() {
+        val c = config.copy(delay = 100)
+        assertEquals(Result.REQUESTED, send(c = c))
+        assertEquals(Result.REQUESTED, send(alert.copy(pkg = "chat", now = 50), c))
+        assertEquals(Result.DELAY, send(alert.copy(now = 149), c))
+        assertEquals(Result.REQUESTED, send(alert.copy(now = 150), c))
     }
 
     @Test
@@ -61,7 +99,8 @@ class EngineTest {
     @Test
     fun softMode() {
         val a = alert.copy(unlocked = true)
-        assertEquals(Result.UNLOCKED, send(a, config.copy(mode = Mode.OFF)))
+        val disabled = config.copy(groups = listOf(Group(mode = Mode.OFF), group))
+        assertEquals(Result.UNLOCKED, send(a, disabled))
         send(a)
         assertEquals(50, scale)
         send(a.copy(now = 1000, amplitude = false))
@@ -82,6 +121,27 @@ class EngineTest {
         assertEquals(Group(), config.remove(group).group("chat"))
         assertEquals(group, config.group("chat"))
         assertTrue(config.assign("chat", "default").assignments.isEmpty())
+    }
+
+    @Test
+    fun migrateGlobalModeToGroups() {
+        val legacy =
+            org.json.JSONObject(config.encode())
+                .put("version", 1)
+                .put("mode", "SOFT")
+                .put("strength", 35)
+        val groups = legacy.getJSONArray("groups")
+        groups.getJSONObject(0).remove("mode")
+        groups.getJSONObject(0).remove("strength")
+        groups.getJSONObject(1).put("strength", 75)
+
+        val migrated = decode(legacy.toString())
+        assertEquals(migrated, decode(migrated.encode()))
+        val a = alert.copy(unlocked = true)
+        assertEquals(Result.REQUESTED, send(a, migrated))
+        assertEquals(35, scale)
+        assertEquals(Result.REQUESTED, send(a.copy(pkg = "chat"), migrated))
+        assertEquals(75, scale)
     }
 
     @Test

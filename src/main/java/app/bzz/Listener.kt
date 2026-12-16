@@ -22,6 +22,7 @@ object Store {
     var observedApps by mutableStateOf(emptySet<String>())
     var connected by mutableStateOf(false)
     var accessGranted by mutableStateOf(false)
+    var demoResult by mutableStateOf<Result?>(null)
     val engine = Engine()
 
     fun init(context: Context) {
@@ -79,6 +80,15 @@ object Store {
 val Context.motor: Vibrator
     get() = getSystemService(Vibrator::class.java)
 
+// A notification or another test replaces the vibration currently playing.
+internal var previewAnimation: kotlinx.coroutines.Job? = null
+
+fun Context.stopVibration() {
+    previewAnimation?.cancel()
+    previewAnimation = null
+    motor.cancel()
+}
+
 @Suppress("DEPRECATION")
 fun Context.play(p: Pattern, scale: Int = 100): Boolean =
     runCatching {
@@ -101,11 +111,44 @@ fun Context.play(p: Pattern, scale: Int = 100): Boolean =
                     .toIntArray()
             val effect = VibrationEffect.createWaveform(times, levels, -1)
             val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
-            v.cancel()
+            stopVibration()
             v.vibrate(effect, attributes)
             true
         }
         .getOrDefault(false)
+
+val Context.phoneUnlocked: Boolean
+    get() = !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
+        getSystemService(PowerManager::class.java).isInteractive
+
+internal const val DEMO_CHANNEL = "setup_demo"
+internal const val DEMO_ID = 1
+
+internal fun Context.sendDemo(): Boolean {
+    val manager = getSystemService(NotificationManager::class.java)
+    if (!manager.areNotificationsEnabled()) return false
+    val title = tr("Bzz test notification", "Notification de test Bzz")
+    val channel = NotificationChannel(DEMO_CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT)
+    // Let the notification listener generate the vibration, not the channel.
+    channel.enableVibration(false)
+    channel.setSound(null, null)
+    manager.createNotificationChannel(channel)
+    if (manager.getNotificationChannel(DEMO_CHANNEL).importance == NotificationManager.IMPORTANCE_NONE)
+        return false
+    val notification = Notification.Builder(this, DEMO_CHANNEL)
+        .setSmallIcon(R.drawable.logo_foreground)
+        .setContentTitle(title)
+        .setContentText(tr("Testing the default group.", "Test du groupe par défaut."))
+        .setTimeoutAfter(15_000)
+        .build()
+    Store.demoResult = null
+    return try {
+        manager.notify(DEMO_ID, notification)
+        true
+    } catch (_: SecurityException) {
+        false
+    }
+}
 
 class Listener : NotificationListenerService() {
     private val seen = mutableSetOf<String>()
@@ -128,12 +171,13 @@ class Listener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         Store.init(this)
         val pkg = sbn.packageName
-        if (pkg == packageName || !Store.ready) return
         val n = sbn.notification
+        val demo = pkg == packageName && sbn.id == DEMO_ID && n.channelId == DEMO_CHANNEL
+        if (!demo && (pkg == packageName || !Store.ready)) return
         val update = !seen.add(sbn.key)
         val ranking = Ranking()
         val known = rankingMap.getRanking(sbn.key, ranking)
-        if (pkg !in Store.observedApps) Store.observedApps += pkg
+        if (!demo && pkg !in Store.observedApps) Store.observedApps += pkg
         val allowed = interruptionAllowed(known, currentInterruptionFilter) {
             ranking.matchesInterruptionFilter()
         }
@@ -146,13 +190,13 @@ class Listener : NotificationListenerService() {
                     AudioManager.RINGER_MODE_SILENT,
                 allowed,
                 quiet,
-                !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
-                    getSystemService(PowerManager::class.java).isInteractive,
+                phoneUnlocked,
                 motor.hasAmplitudeControl(),
             )
         val c = Store.config
         val result = Store.engine.notify(c, a) { p, scale -> play(p, scale) }
-        if (c.history)
+        if (demo) Store.demoResult = result
+        else if (c.history)
             Store.record(
                 Event(
                     System.currentTimeMillis(),
