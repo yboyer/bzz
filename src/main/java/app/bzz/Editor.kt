@@ -123,21 +123,24 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
     var pauseOnly by rememberSaveable { mutableStateOf(false) }
     var recording by remember { mutableStateOf(false) }
     var lastUp by remember { mutableLongStateOf(0L) }
-    var start by remember { mutableLongStateOf(0L) }
-    var progress by remember { mutableFloatStateOf(-1f) }
     val p = Pattern(key, name.trim(), pulses)
+    val preview = rememberPreview(p)
+    var playing by remember { mutableStateOf<PatternPreview?>(null) }
+    val testing by remember { derivedStateOf { (playing?.progress ?: -1f) >= 0f } }
+    var scrollToLast by remember { mutableStateOf(false) }
+    val duplicateName = !locked && name.isNotBlank() &&
+        c.patterns.any { it.key != key && it.title.trim().equals(name.trim(), ignoreCase = true) }
     fun description(index: Int, pause: Boolean): String {
         val v = pulses[index]
         if (pause)
             return tr("Pause before pulse", "Pause avant la vibration") +
-                " ${index+1} · ${v.gap} ms"
+                " ${index+1} · ${durationText(v.gap)}"
         val intensity =
             if (!amp) ""
             else if (v.level == 0) tr(" · System intensity", " · Intensité système")
             else " · ${v.level} %"
-        return "Vibration ${index+1} · ${v.ms} ms$intensity"
+        return "Vibration ${index+1} · ${durationText(v.ms)}$intensity"
     }
-    val total = pulses.sumOf { it.gap + it.ms }
     fun commit(next: List<Pulse>, old: List<Pulse> = pulses) {
         if (old == next) return
         if (undo.size >= 100) undo.removeAt(0)
@@ -148,6 +151,7 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
     }
     @Composable
     fun Modifier.adjustBlock(index: Int, pause: Boolean): Modifier {
+        val blockDescription = description(index, pause)
         val feedback = LocalHapticFeedback.current
         var held by remember { mutableStateOf(false) }
         val scale by animateFloatAsState(if (held) 1.05f else 1f, label = "Block size")
@@ -155,7 +159,7 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
                 scaleX = scale
                 scaleY = scale
             }
-            .semantics { contentDescription = description(index, pause) }
+            .semantics { contentDescription = blockDescription }
             .clickable(onClickLabel = tr("Edit", "Modifier")) {
                 selected = index
                 pauseOnly = pause
@@ -238,17 +242,6 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
         Store.save(c.copy(custom = c.custom + copy))
         switch(copy.key)
     }
-    LaunchedEffect(start, pulses) {
-        if (start > 0) {
-            do {
-                withFrameMillis {
-                    progress = (SystemClock.uptimeMillis() - start).toFloat() / total
-                }
-            } while (progress < 1)
-            progress = -1f
-            start = 0L
-        }
-    }
     if (restored && !locked) Caption(tr("Draft restored", "Brouillon repris"))
     if (locked) {
         Heading(p.title)
@@ -260,18 +253,28 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
             name,
             { name = it },
             full,
+            shape = textFieldShape,
             label = { Text(tr("Pattern name", "Nom du motif")) },
             singleLine = true,
         )
+    if (duplicateName)
+        Caption(tr("Another pattern has this name.", "Un autre motif porte déjà ce nom."))
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$total ms", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            PreviewButton(p) { start = SystemClock.uptimeMillis() }
+            Text(durationText(preview.duration), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            if (testing) {
+                TextButton({ activity.stopVibration() }) {
+                    Text(tr("Stop test", "Arrêter le test"))
+                }
+            } else {
+                IconButton({ if (preview.play()) playing = preview }) {
+                    Icon(Icons.Default.PlayArrow, tr("Test pattern", "Tester le motif"))
+                }
+            }
         }
         Wave(
-            p,
+            preview,
             full.height(64.dp),
-            progress = progress,
             selected = if (locked) null else selected,
             pause = pauseOnly,
         )
@@ -284,6 +287,13 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
             )
             val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 3f)
             val scroll = rememberScrollState()
+            LaunchedEffect(scrollToLast, pulses.size) {
+                if (scrollToLast) {
+                    withFrameMillis { }
+                    scroll.animateScrollTo(scroll.maxValue)
+                    scrollToLast = false
+                }
+            }
             Row(
                 Modifier.horizontalScroll(scroll).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -312,7 +322,7 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
                                 color = colors.onSurfaceVariant,
                             )
                             Text(
-                                "${v.gap} ms",
+                                durationText(v.gap),
                                 modifier = Modifier.clearAndSetSemantics {},
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.primary,
@@ -337,7 +347,7 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
                                 )
                         )
                         Text(
-                            "${v.ms} ms",
+                            durationText(v.ms),
                             Modifier.align(Alignment.Center)
                                 .clearAndSetSemantics {}
                                 .background(Ink, RoundedCornerShape(6.dp))
@@ -365,7 +375,10 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
             }
             Row(full, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    tr("Tap a block to edit it.", "Touche un bloc pour le modifier."),
+                    tr(
+                        "Tap to edit. Hold and drag sideways to change duration.",
+                        "Touche un bloc pour le modifier. Maintiens et glisse sur le côté pour régler la durée.",
+                    ),
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -376,8 +389,8 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
             if (help) {
                 Caption(
                     tr(
-                        "Swipe to scroll. Hold a block, then drag sideways to change its duration.",
-                        "Balaie pour défiler. Maintiens un bloc puis glisse horizontalement pour régler sa durée.",
+                        "Swipe to scroll. Drag right to lengthen a block or left to shorten it.",
+                        "Balaie pour défiler. Glisse vers la droite pour allonger un bloc ou vers la gauche pour le raccourcir.",
                     )
                 )
                 if (amp)
@@ -414,6 +427,7 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
                 IconButton(
                     {
                         commit(pulses + Pulse(gap = 100))
+                        scrollToLast = true
                         selected = pulses.lastIndex
                         pauseOnly = false
                     },
@@ -424,111 +438,130 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
             }
         }
     }
-    if (!locked) {
-        OutlinedButton(
-            {
-                recording = !recording
-                lastUp = 0
-            },
-            full,
-        ) {
-            Text(
-                if (recording) tr("Stop capture", "Terminer la capture")
-                else tr("Capture rhythm", "Capturer un rythme")
-            )
-        }
-        if (recording) {
-            Caption(
-                tr(
-                    "First press replaces the rhythm. Hold for the duration of each pulse.",
-                    "Le premier appui remplace le rythme. Maintiens le doigt pour définir chaque durée.",
+    FormActions {
+        if (!locked) {
+            OutlinedButton(
+                {
+                    recording = !recording
+                    lastUp = 0
+                },
+                full,
+            ) {
+                Text(
+                    if (recording) tr("Stop capture", "Terminer la capture")
+                    else tr("Capture rhythm", "Capturer un rythme")
                 )
-            )
-            fun capturePulse(down: Long, up: Long): Boolean {
-                val before = if (lastUp == 0L) emptyList() else pulses
-                if (before.size >= 64) return false
-                val gap = if (lastUp == 0L) 0 else (down - lastUp).coerceIn(0, 5000).toInt()
-                commit(before + Pulse((up - down).coerceIn(10, 5000).toInt(), gap))
-                lastUp = up
-                selected = pulses.lastIndex
-                pauseOnly = false
-                return true
             }
-            Box(
-                full
-                    .height(160.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Lime)
-                    .semantics {
-                        role = Role.Button
-                        onClick(label = tr("Add a short pulse", "Ajouter une vibration courte")) {
-                            val now = SystemClock.uptimeMillis()
-                            capturePulse(now, now + 100)
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                val down = SystemClock.uptimeMillis()
-                                if (tryAwaitRelease())
-                                    capturePulse(down, SystemClock.uptimeMillis())
+            if (recording) {
+                val count = if (lastUp == 0L) 0 else pulses.size
+                val elapsed = if (count == 0) 0 else preview.duration
+                Text(tr("Pulses", "Vibrations") + " · $count / 64 · " + durationText(elapsed))
+                LinearProgressIndicator(progress = { count / 64f }, modifier = full)
+                Caption(
+                    tr(
+                        "First press replaces the rhythm. Hold for the duration of each pulse.",
+                        "Le premier appui remplace le rythme. Maintiens le doigt pour définir chaque durée.",
+                    )
+                )
+                fun capturePulse(down: Long, up: Long): Boolean {
+                    val before = if (lastUp == 0L) emptyList() else pulses
+                    if (before.size >= 64) return false
+                    val gap = if (lastUp == 0L) 0 else (down - lastUp).coerceIn(0, 5000).toInt()
+                    commit(before + Pulse((up - down).coerceIn(10, 5000).toInt(), gap))
+                    lastUp = up
+                    scrollToLast = true
+                    selected = pulses.lastIndex
+                    pauseOnly = false
+                    return true
+                }
+                Box(
+                    full
+                        .height(160.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Lime)
+                        .semantics {
+                            role = Role.Button
+                            onClick(label = tr("Add a short pulse", "Ajouter une vibration courte")) {
+                                val now = SystemClock.uptimeMillis()
+                                capturePulse(now, now + 100)
                             }
-                        )
-                    },
-                contentAlignment = Alignment.Center,
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onPress = {
+                                    val down = SystemClock.uptimeMillis()
+                                    if (tryAwaitRelease())
+                                        capturePulse(down, SystemClock.uptimeMillis())
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (count == 64) tr("Limit reached", "Limite atteinte")
+                        else tr("Tap here", "Tapote ici"),
+                        color = Ink,
+                        fontSize = 22.sp,
+                    )
+                }
+            }
+            Button(
+                {
+                    saved = true
+                    clearDraft()
+                    Store.save(c.copy(custom = c.custom.filterNot { it.key == key } + p))
+                    activity.setResult(android.app.Activity.RESULT_OK, Intent().putExtra("pattern", key))
+                    back()
+                },
+                full,
+                enabled = name.isNotBlank(),
             ) {
-                Text(tr("Tap here", "Tapote ici"), color = Ink, fontSize = 22.sp)
+                Text(tr("Save pattern", "Enregistrer le motif"))
             }
         }
-        Button(
-            {
-                saved = true
-                clearDraft()
-                Store.save(c.copy(custom = c.custom.filterNot { it.key == key } + p))
-                back()
-            },
-            full,
-            enabled = name.isNotBlank(),
-        ) {
-            Text(tr("Save pattern", "Enregistrer le motif"))
-        }
-    }
-    if (!locked && (restored || name != (existing?.title ?: "") || pulses != original)) {
-        Row(full, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Local draft", "Brouillon local"), Modifier.weight(1f))
-            Confirm(
-                tr("Discard", "Abandonner"),
-                tr("Restore the original pattern?", "Revenir au motif initial ?"),
-            ) {
-                clearDraft()
-                name = existing?.title ?: ""
-                pulses = original
-                selected = 0
-                pauseOnly = false
-                undo.clear()
-                redo.clear()
+        if (!locked && (restored || name != (existing?.title ?: "") || pulses != original)) {
+            Row(full, verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Local draft", "Brouillon local"), Modifier.weight(1f))
+                Confirm(
+                    tr("Discard", "Abandonner"),
+                    tr("Restore the original pattern?", "Revenir au motif initial ?"),
+                    modifier = Modifier,
+                ) {
+                    clearDraft()
+                    name = existing?.title ?: ""
+                    pulses = original
+                    selected = 0
+                    pauseOnly = false
+                    undo.clear()
+                    redo.clear()
+                }
             }
         }
-    }
-    if (existing != null)
-        OutlinedButton({ duplicate() }, full, enabled = name.isNotBlank()) {
-            Text(tr("Duplicate", "Dupliquer"))
-        }
-    if (!locked && existing != null) {
-        if (c.groups.any { it.pattern == key })
-            Caption(
-                tr(
-                    "Choose another pattern for linked groups before deleting.",
-                    "Choisis un autre motif pour les groupes associés avant de supprimer ce motif.",
+        if (existing != null)
+            OutlinedButton({ duplicate() }, full, enabled = name.isNotBlank()) {
+                Text(tr("Duplicate", "Dupliquer"))
+            }
+        if (!locked && existing != null) {
+            if (c.groups.any { it.pattern == key })
+                Caption(
+                    tr(
+                        "Choose another pattern for linked groups before deleting.",
+                        "Choisis un autre motif pour les groupes associés avant de supprimer ce motif.",
+                    )
                 )
-            )
-        else
-            Confirm(tr("Delete pattern", "Supprimer le motif"), p.name) {
-                saved = true
-                clearDraft()
-                Store.save(c.copy(custom = c.custom - existing))
-                back()
-            }
+            else
+                Confirm(
+                    tr("Delete pattern", "Supprimer le motif"),
+                    p.name,
+                    modifier = full,
+                    icon = Icons.Default.Delete,
+                ) {
+                    saved = true
+                    clearDraft()
+                    Store.save(c.copy(custom = c.custom - existing))
+                    back()
+                }
+        }
     }
     if (edit) {
         val v = pulses[selected]
@@ -552,12 +585,14 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
                         OutlinedTextField(
                             ms,
                             { ms = it },
+                            shape = textFieldShape,
                             label = { Text(tr("Duration", "Durée") + " (10–5000 ms)") },
                             keyboardOptions = keyboard,
                         )
                     OutlinedTextField(
                         gap,
                         { gap = it },
+                        shape = textFieldShape,
                         label = {
                             Text(
                                 (if (pauseOnly) tr("Duration", "Durée")
@@ -570,6 +605,7 @@ fun Editor(key: String, back: () -> Unit, switch: (String) -> Unit) {
                         OutlinedTextField(
                             level,
                             { level = it },
+                            shape = textFieldShape,
                             label = { Text(tr("Intensity", "Intensité") + " (0–100)") },
                             keyboardOptions = keyboard,
                         )
