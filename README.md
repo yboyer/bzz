@@ -1,47 +1,82 @@
-# Bzz
+<p align="center">
+  <img src="docs/images/icon.svg" width="88" alt="Bzz app icon">
+</p>
 
-Bzz associe un motif de vibration à chaque groupe d’applications. Android 9 ou une version plus récente est nécessaire. L’interface suit la langue et le thème du téléphone. Elle utilise l’anglais si la langue choisie est différente du français.
+<h1 align="center">Bzz</h1>
 
-## Installation et premier essai
+<p align="center">
+  <strong>Tell notifications apart without taking your phone out of your pocket.</strong>
+</p>
 
-1. Installe l’APK de test sur un téléphone Android.
-2. Ouvre Bzz. Teste le motif Double. Android peut limiter les tests manuels.
-3. Autorise Bzz à accéder aux notifications. Termine le guide.
-4. Garde les vibrations Android actives. Vérifie que l’accueil affiche « Bzz actif ». Verrouille ton téléphone et demande à quelqu’un de t’envoyer un message.
-5. Si tu reconnais le motif de Bzz en plus de la vibration Android, ouvre les réglages de Bzz. Appuie sur « Réglages des vibrations ». Règle la vibration des notifications à zéro. Garde la vibration multimédia au-dessus de zéro. Ce réglage concerne toutes les applications. Rétablis le niveau précédent si tu désactives Bzz ou si tu ne ressens plus les alertes.
-6. Consulte l’historique dans Bzz. « Demande envoyée » indique que Bzz a demandé la vibration à Android. Le système peut encore la bloquer.
+<p align="center">
+  Android 9+ · English and French · Light and dark themes
+</p>
 
-Les brouillons de motifs restent sur le téléphone. Ouvre de nouveau le motif ou choisis « Créer un motif » pour reprendre un brouillon. Seuls les motifs enregistrés figurent dans les sauvegardes JSON.
+Two short buzzes for messages. A short buzz followed by a long one for email. Bzz lets you assign a vibration pattern to each group of apps.
 
-Pour changer les applications d’un groupe, valide la sélection puis enregistre le groupe. Quitter le formulaire sans enregistrer annule les changements.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
+    <img src="docs/images/home.png" width="31%" alt="Bzz home screen with the Light pattern for most apps and Message for three messaging apps">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/patterns-dark.png">
+    <img src="docs/images/patterns.png" width="31%" alt="Pattern library showing Message and Light above the built-in patterns">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
+    <img src="docs/images/editor.png" width="31%" alt="Message pattern with a 75 ms pulse, a 75 ms pause and a 150 ms pulse">
+  </picture>
+</p>
 
-Le sélecteur affiche les applications du lanceur et celles que Bzz connaît grâce aux réglages, aux notifications détectées ou à l’historique. Toute autre application utilise le groupe par défaut. Bzz utilise la vibration multimédia pour les tests et les alertes automatiques. Android peut limiter cet usage en arrière-plan selon le téléphone.
+- **Group your apps.** Unassigned apps use the default pattern.
+- **Tap out a rhythm.** Choose a preset or use **Capture rhythm** to record your own.
+- **Soften vibrations** when your phone is unlocked, if your device supports intensity control.
 
-## Vérification sur téléphone
+## Get started
 
-- Compare Double, Court-long et Court-très long. Teste ensuite une notification en mode sonnerie et en mode vibreur.
-- Active le mode silencieux. Bzz ne doit demander aucune vibration automatique.
-- Active Ne pas déranger. Compare une notification autorisée à une notification bloquée. Bzz vérifie le filtre Android. Le mode silencieux et les informations manquantes ont priorité. Android peut bloquer la vibration de Bzz même si la source bénéficie d’une exception.
-- Compare un écran verrouillé et un écran déverrouillé. Le mode doux réduit la commande d’amplitude. Le ressenti dépend du moteur. Pour une amplitude par défaut, le calcul utilise le maximum comme référence car la valeur du système est inconnue.
-- Envoie deux alertes de la même application en moins d’une seconde. Puis compare deux applications du même groupe et deux groupes différents pendant un motif long.
-- Vérifie les alertes silencieuses. Bzz se base sur l’importance indiquée par Android et les règles de regroupement et de mise à jour. Certaines applications peuvent publier des alertes silencieuses sans signal distinct.
-- Exporte les réglages. Modifie un groupe puis importe le fichier. Vérifie que le groupe retrouve son motif.
+1. Install the [debug APK](#build-from-source) and tap **Test Double**. You should feel two short pulses.
+2. Grant notification access and finish setup. Leave Android vibrations on.
+3. Check that the home screen says **Bzz is active**. Lock your phone and ask someone to send you a message.
 
-## Données
+**Feeling both Android and Bzz vibrations?** In Bzz settings, tap **Open vibration settings**. Set notification vibration to zero and keep media vibration above zero. Bzz uses media vibration for alerts and tests.
 
-L’accès aux notifications est étendu. Bzz ne sauvegarde ni les titres ni le contenu des notifications. L’historique local contient au plus 50 événements avec l’heure, l’identifiant de l’application, le résultat et éventuellement l’identifiant du motif. Sa désactivation efface les événements. Bzz ne demande pas la permission Internet. Le fichier JSON contient les associations d’applications et les réglages. Il ne contient pas l’historique. Choisis un emplacement local pour conserver le fichier sur le téléphone.
+> [!IMPORTANT]
+> This affects all apps. Restore the previous level if you disable Bzz or stop feeling alerts.
 
-## Compilation
+**No vibration?** Check Bzz’s history. **Requested** means Bzz sent the request. Android can still block it.
 
-Utilise le JDK 21 ou une version plus récente pour les tests Robolectric. Installe le SDK Android 37.1 et Build Tools 36.0.0. Configure le SDK dans Android Studio. Lance les commandes suivantes à la racine du projet.
+## Privacy and backups
 
-    ./gradlew testDebugUnitTest lintDebug
-    ./gradlew assembleDebug bundleRelease
+Bzz needs notification access but never stores notification titles or content. It requests no internet permission.
 
-Les tests Robolectric produisent des captures dans build/screens. Ils ne mesurent pas les vibrations physiques.
+- **Local history** keeps up to 50 events with the time, app ID, result and optional pattern ID. Turning history off clears it.
+- **JSON backups** include settings, app assignments and saved patterns. Drafts and history stay on your device.
 
-L’APK debug est signé pour les essais. Le fichier AAB de production doit être signé avec une clé d’envoi avant publication. Vérifie la disponibilité de l’identifiant app.bzz avant la première publication. Le projet ne contient aucune clé de publication.
+## Build from source
 
-## Licence
+Install Android SDK 37.1 and Build Tools 36.0.0. Robolectric tests require JDK 21+.
 
-GNU GPL version 3. Le texte intégral figure dans LICENSE.
+```sh
+./gradlew assembleDebug
+```
+
+The signed debug APK is at `build/outputs/apk/debug/Bzz-debug.apk`.
+
+<details>
+<summary>Testing and release</summary>
+
+```sh
+./gradlew testDebugUnitTest lintDebug
+./gradlew bundleRelease
+```
+
+Robolectric saves screenshots in `build/screens/`. Use a physical phone to check vibration patterns, silent mode, Do Not Disturb, rapid alerts and intensity when unlocked.
+
+Before publishing, check that `app.bzz` is available and sign the release bundle with your upload key.
+
+</details>
+
+## License
+
+[GNU GPL v3](LICENSE)
