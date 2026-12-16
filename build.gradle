@@ -12,8 +12,8 @@ android {
         applicationId = 'app.bzz'
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = '1.0.0'
+        versionCode = providers.gradleProperty('releaseVersionCode').getOrElse('1').toInteger()
+        versionName = providers.gradleProperty('releaseVersionName').getOrElse('1.0.0')
     }
     buildFeatures { compose = true }
     compileOptions {
