@@ -217,6 +217,7 @@ fun decode(raw: String): Config {
 
 enum class Result {
     REQUESTED,
+    UPDATE,
     DISABLED,
     SILENT,
     FILTERED,
@@ -236,6 +237,7 @@ data class Alert(
     val quiet: Boolean,
     val unlocked: Boolean,
     val amplitude: Boolean,
+    val update: Boolean = false,
 )
 
 class Engine {
@@ -256,6 +258,7 @@ class Engine {
         val delay = g.delay ?: c.delay
         when {
             !c.enabled -> return Result.DISABLED
+            a.update -> return Result.UPDATE
             a.silent -> return Result.SILENT
             a.allowed != true -> return Result.FILTERED
             a.quiet -> return Result.QUIET

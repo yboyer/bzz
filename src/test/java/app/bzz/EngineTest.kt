@@ -17,6 +17,16 @@ class EngineTest {
         }
 
     @Test
+    fun updatesNeverPlayOrDelayNewNotifications() {
+        for (pkg in listOf("mail", "chat")) {
+            val update = alert.copy(pkg = pkg, update = true)
+            assertEquals(Result.UPDATE, engine.notify(config, update) { _, _ -> error("Unexpected vibration") })
+            assertEquals(Result.REQUESTED, send(update.copy(update = false)))
+            assertEquals(Result.UPDATE, send(update.copy(now = 100_000)))
+        }
+    }
+
+    @Test
     fun groupPreviewUsesAlertIntensity() {
         val soft = group.copy(mode = Mode.SOFT, strength = 27)
         assertEquals(27, soft.vibrationScale(true, true))

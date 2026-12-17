@@ -440,14 +440,16 @@ class ScreenTest {
         follow()
         ui.runOnIdle {
             Store.record(Event(1000L, "app.alpha", Result.SILENT, ""))
-            Store.record(Event(2000L, "app.beta", Result.SILENT, ""))
-            Store.record(Event(3000L, "app.beta", Result.REQUESTED, "double"))
+            Store.record(Event(2000L, "app.beta", Result.SILENT, "", update = false))
+            Store.record(Event(3000L, "app.beta", Result.UPDATE, "", update = true))
         }
         ui.onNodeWithText("Diagnostic").performClick()
         follow()
         ui.onNodeWithText("Voir l’historique").performScrollTo().performClick()
         follow()
         capture("history")
+        ui.onNodeWithText("Nouvelle notification · Mode silencieux", substring = true).assertExists()
+        ui.onNodeWithText("Mise à jour ignorée", substring = true).assertExists()
         ui.onNodeWithText("Application · Toutes").performClick()
         ui.onNode(hasText("app.beta") and hasAnyAncestor(isPopup())).performClick()
         ui.onNodeWithText("app.alpha").assertDoesNotExist()

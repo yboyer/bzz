@@ -9,7 +9,13 @@ import androidx.compose.runtime.*
 import androidx.core.content.edit
 import org.json.JSONArray
 
-data class Event(val time: Long, val pkg: String, val result: Result, val pattern: String)
+data class Event(
+    val time: Long,
+    val pkg: String,
+    val result: Result,
+    val pattern: String,
+    val update: Boolean? = null,
+)
 
 object Store {
     private lateinit var prefs: SharedPreferences
@@ -41,7 +47,10 @@ object Store {
         return (0 until data.length()).mapNotNull { i ->
             runCatching {
                 val t = data.getJSONArray(i)
-                Event(t.getLong(0), t.getString(1), Result.valueOf(t.getString(2)), t.getString(3))
+                Event(
+                    t.getLong(0), t.getString(1), Result.valueOf(t.getString(2)), t.getString(3),
+                    if (t.isNull(4)) null else t.getBoolean(4),
+                )
             }.getOrNull()
         }.take(50)
     }
@@ -61,7 +70,7 @@ object Store {
                 "events",
                 JSONArray(
                         events.map {
-                            JSONArray(listOf(it.time, it.pkg, it.result.name, it.pattern))
+                            JSONArray(listOf(it.time, it.pkg, it.result.name, it.pattern, it.update))
                         }
                     )
                     .toString(),
@@ -181,7 +190,7 @@ class Listener : NotificationListenerService() {
         val allowed = interruptionAllowed(known, currentInterruptionFilter) {
             ranking.matchesInterruptionFilter()
         }
-        val quiet = !known || n.isQuiet(ranking.importance, update, sbn.isGroup)
+        val quiet = !known || n.isQuiet(ranking.importance, sbn.isGroup)
         val a =
             Alert(
                 pkg,
@@ -192,6 +201,7 @@ class Listener : NotificationListenerService() {
                 quiet,
                 phoneUnlocked,
                 motor.hasAmplitudeControl(),
+                update = update && !demo,
             )
         val c = Store.config
         val result = Store.engine.notify(c, a) { p, scale -> play(p, scale) }
@@ -203,6 +213,7 @@ class Listener : NotificationListenerService() {
                     pkg,
                     result,
                     if (result == Result.REQUESTED) c.pattern(c.group(pkg)).key else "",
+                    update,
                 )
             )
     }
@@ -211,9 +222,8 @@ class Listener : NotificationListenerService() {
 internal fun interruptionAllowed(known: Boolean, filter: Int, matches: () -> Boolean): Boolean? =
     if (!known || filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) null else matches()
 
-internal fun Notification.isQuiet(importance: Int, update: Boolean, grouped: Boolean): Boolean =
+internal fun Notification.isQuiet(importance: Int, grouped: Boolean): Boolean =
     importance < NotificationManager.IMPORTANCE_DEFAULT ||
-        (update && flags and Notification.FLAG_ONLY_ALERT_ONCE != 0) ||
         (grouped &&
             if (flags and Notification.FLAG_GROUP_SUMMARY != 0)
                 groupAlertBehavior == Notification.GROUP_ALERT_CHILDREN

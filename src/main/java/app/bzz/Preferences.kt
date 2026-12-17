@@ -872,19 +872,25 @@ fun Preferences(open: (String) -> Unit) {
 @Composable
 private fun EventSummary(e: Event) {
     val ctx = LocalContext.current
+    val type = when (e.update) {
+        true -> if (e.result == Result.UPDATE) "" else tr("Update", "Mise à jour") + " · "
+        false -> tr("New notification", "Nouvelle notification") + " · "
+        null -> ""
+    }
     val reason = e.result.description() + if (e.result == Result.REQUESTED)
         " · " + (Store.config.patterns.find { it.key == e.pattern }?.title ?: "—")
     else ""
     Heading(remember(e.pkg) { ctx.label(e.pkg) })
     Caption(
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
-            .format(Date(e.time)) + " · " + reason
+            .format(Date(e.time)) + " · " + type + reason
     )
 }
 
 private fun Result.description() =
     when (this) {
         Result.REQUESTED -> tr("Requested", "Demande envoyée")
+        Result.UPDATE -> tr("Update ignored", "Mise à jour ignorée")
         Result.DISABLED -> tr("Bzz off", "Bzz désactivé")
         Result.SILENT -> tr("Silent mode", "Mode silencieux")
         Result.FILTERED -> tr("Blocked or unknown filter", "Filtre bloquant ou inconnu")
@@ -897,6 +903,10 @@ private fun Result.description() =
     }
 
 private fun Result.explanation() = when (this) {
+    Result.UPDATE -> tr(
+        "The app updated an active notification. Bzz only vibrates for new notifications.",
+        "L’application a modifié une notification active. Bzz vibre uniquement pour les nouvelles notifications.",
+    )
     Result.REQUESTED -> tr(
         "Bzz requested a vibration. Android does not confirm that the phone vibrated.",
         "Bzz a demandé une vibration à Android. Android ne confirme pas si le téléphone a vibré.",
@@ -907,8 +917,8 @@ private fun Result.explanation() = when (this) {
         "Désactive le mode silencieux et réessaie.")
     Result.FILTERED -> tr("Check Do Not Disturb and Android notification filters.",
         "Vérifie le mode « Ne pas déranger » et les filtres de notifications Android.")
-    Result.QUIET -> tr("Check this app’s notification sound settings. Some updates are silent.",
-        "Vérifie les alertes sonores de cette application. Certaines mises à jour restent silencieuses.")
+    Result.QUIET -> tr("Check this app’s notification sound settings.",
+        "Vérifie les alertes sonores de cette application.")
     Result.GROUP_OFF -> tr("Enable the app’s group on the home screen.",
         "Active le groupe de cette application sur l’accueil.")
     Result.UNLOCKED -> tr("Lock your phone or change the group’s unlocked vibration setting.",
