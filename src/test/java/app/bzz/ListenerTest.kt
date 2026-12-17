@@ -17,12 +17,13 @@ class ListenerTest {
     private val context = RuntimeEnvironment.getApplication()
     private val normal = NotificationManager.IMPORTANCE_DEFAULT
 
-    private fun load(config: String, events: String) {
+    private fun load(config: String, events: String): android.content.SharedPreferences {
         val prefs = context.getSharedPreferences(id(), Context.MODE_PRIVATE)
         prefs.edit().putString("config", config).putString("events", events).apply()
         Store.init(object : ContextWrapper(context) {
             override fun getSharedPreferences(name: String, mode: Int) = prefs
         })
+        return prefs
     }
 
     @Test
@@ -70,12 +71,21 @@ class ListenerTest {
     }
 
     @Test
-    fun onlyAlertOnceSuppressesUpdatesButAllowsFirstPost() {
+    fun notificationImportanceStillAppliesToFirstPost() {
         val n = Notification.Builder(context, "test").setOnlyAlertOnce(true).build()
-        assertFalse(n.isQuiet(normal, update = false, grouped = false))
-        assertTrue(n.isQuiet(normal, update = true, grouped = false))
-        assertTrue(n.isQuiet(NotificationManager.IMPORTANCE_LOW, update = false, grouped = false))
-        assertFalse(Notification().isQuiet(normal, update = true, grouped = false))
+        assertFalse(n.isQuiet(normal, grouped = false))
+        assertTrue(n.isQuiet(NotificationManager.IMPORTANCE_LOW, grouped = false))
+    }
+
+    @Test
+    fun historyPreservesNotificationTypeAndLegacyEvents() {
+        val config = Config().encode()
+        val prefs = load(config, """[[1,"mail","SILENT",""]]""")
+        Store.record(Event(2, "mail", Result.REQUESTED, "double", update = false))
+        Store.record(Event(3, "mail", Result.UPDATE, "", update = true))
+        load(config, prefs.getString("events", null)!!)
+        assertEquals(listOf(true, false, null), Store.events.map { it.update })
+        assertEquals(Result.UPDATE, Store.events.first().result)
     }
 
     @Test
@@ -86,7 +96,7 @@ class ListenerTest {
                 .setGroupSummary(summary)
                 .setGroupAlertBehavior(behavior)
                 .build()
-                .isQuiet(normal, update = false, grouped = true)
+                .isQuiet(normal, grouped = true)
 
         assertTrue(quiet(true, Notification.GROUP_ALERT_CHILDREN))
         assertFalse(quiet(false, Notification.GROUP_ALERT_CHILDREN))
