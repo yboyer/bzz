@@ -39,12 +39,58 @@ Two short buzzes for messages. A short buzz followed by a long one for email. Bz
 2. Grant notification access and finish setup. Leave Android vibrations on.
 3. Check that the home screen says **Bzz is active**. Lock your phone and ask someone to send you a message.
 
-**Feeling both Android and Bzz vibrations?** In Bzz settings, tap **Open vibration settings**. Set notification vibration to zero and keep media vibration above zero. Bzz uses media vibration for alerts and tests.
+**Feeling two vibrations?** Leave vibration on for the app’s [notification category](#when-will-bzz-vibrate). In Bzz settings, tap **Open vibration settings**. Set the phone’s **Notification vibration** to zero and keep **Media vibration** above zero. Bzz uses media vibration for alerts and tests.
 
 > [!IMPORTANT]
 > This affects all apps. Restore the previous level if you disable Bzz or stop feeling alerts.
 
-**No vibration?** Check Bzz’s history. **Requested** means Bzz sent the request. Android can still block it.
+## When will Bzz vibrate?
+
+Want to feel a message without hearing it? In Android, open the app’s notification category. Choose **Default**, set **Sound** to **None** and leave **Vibration** on.
+
+| Notification category | Vibration on | Vibration off |
+| :--- | :---: | :---: |
+| Default · Sound on | <img src="docs/images/icon.svg" width="16" alt=""> **Bzz pattern** | No vibration |
+| Default · Sound off | <img src="docs/images/icon.svg" width="16" alt=""> **Bzz pattern** | No vibration |
+| Silent · Any sound | No vibration | No vibration |
+
+This table shows what Bzz can request for a new notification. If Bzz can’t read the category, it skips the alert.
+
+<details>
+<summary><strong>Phone modes and lock screen</strong> · When does the pattern change?</summary>
+
+| Phone setting | What Bzz does |
+| --- | --- |
+| Ring or Vibrate | Allows the pattern |
+| Silent | Skips the alert |
+| Do Not Disturb | Allows only notifications Android lets through. Silent mode still takes priority. |
+| Locked or screen off | Uses the full pattern at its usual strength |
+| Unlocked · Normal | Keeps the usual strength |
+| Unlocked · Soft | Reduces strength if supported. Otherwise, keeps the usual strength. |
+| Unlocked · Off | Skips the alert |
+
+Each app group has its own unlocked setting. Bzz skips the alert if it can’t tell whether Android allows it.
+
+</details>
+
+<details>
+<summary><strong>Groups and repeat alerts</strong> · What happens when messages arrive together?</summary>
+
+| What happens | What Bzz does |
+| --- | --- |
+| An app updates an existing notification | Ignores the update |
+| Android groups notifications | Follows the app’s alert rules for the summary and individual notifications |
+| Bzz or the app’s group is off | Skips the alert |
+| The same Bzz group is already vibrating | Lets the current pattern finish and skips the new alert |
+| Another Bzz group sends an eligible alert | Replaces the current pattern with the new one |
+| A fixed delay is active | Skips alerts from the same app until the delay ends |
+| No fixed delay is set | Waits 50 ms after a pattern ends before allowing another from the same group |
+
+Bzz ignores its own notifications except the setup test. The test bypasses the category’s vibration switch so you can feel the Bzz pattern on its own.
+
+</details>
+
+**No vibration?** Open **History** in Bzz. **Quiet notification** means the category or grouping rules prevented an alert. **Requested** means Bzz sent the request. Android can still block it.
 
 ## Privacy and backups
 
