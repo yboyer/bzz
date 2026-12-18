@@ -917,8 +917,8 @@ private fun Result.explanation() = when (this) {
         "Désactive le mode silencieux et réessaie.")
     Result.FILTERED -> tr("Check Do Not Disturb and Android notification filters.",
         "Vérifie le mode « Ne pas déranger » et les filtres de notifications Android.")
-    Result.QUIET -> tr("Check this app’s notification sound settings.",
-        "Vérifie les alertes sonores de cette application.")
+    Result.QUIET -> tr("Check the alert mode and vibration for this notification category.",
+        "Vérifie le mode d’alerte et le vibreur de cette catégorie de notifications.")
     Result.GROUP_OFF -> tr("Enable the app’s group on the home screen.",
         "Active le groupe de cette application sur l’accueil.")
     Result.UNLOCKED -> tr("Lock your phone or change the group’s unlocked vibration setting.",
