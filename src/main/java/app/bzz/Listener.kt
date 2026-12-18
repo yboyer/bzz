@@ -190,7 +190,10 @@ class Listener : NotificationListenerService() {
         val allowed = interruptionAllowed(known, currentInterruptionFilter) {
             ranking.matchesInterruptionFilter()
         }
-        val quiet = !known || n.isQuiet(ranking.importance, sbn.isGroup)
+        val quiet =
+            !known ||
+                !ranking.channel.allowsVibration(demo) ||
+                n.isQuiet(ranking.importance, sbn.isGroup)
         val a =
             Alert(
                 pkg,
@@ -221,6 +224,10 @@ class Listener : NotificationListenerService() {
 
 internal fun interruptionAllowed(known: Boolean, filter: Int, matches: () -> Boolean): Boolean? =
     if (!known || filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) null else matches()
+
+// The demo channel disables Android vibration so only the Bzz pattern plays.
+internal fun NotificationChannel?.allowsVibration(demo: Boolean): Boolean =
+    demo || this?.shouldVibrate() == true
 
 internal fun Notification.isQuiet(importance: Int, grouped: Boolean): Boolean =
     importance < NotificationManager.IMPORTANCE_DEFAULT ||

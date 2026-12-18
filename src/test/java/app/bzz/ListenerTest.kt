@@ -1,6 +1,7 @@
 package app.bzz
 
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.ContextWrapper
@@ -68,6 +69,20 @@ class ListenerTest {
         assertNull(interruptionAllowed(true, NotificationManager.INTERRUPTION_FILTER_UNKNOWN) { true })
         assertEquals(false, interruptionAllowed(true, priority) { false })
         assertEquals(true, interruptionAllowed(true, priority) { true })
+    }
+
+    @Test
+    fun channelVibrationIsRequiredRegardlessOfSound() {
+        val channel = NotificationChannel("test", "Test", normal)
+        channel.enableVibration(false)
+        assertNotNull(channel.sound)
+        assertFalse(channel.allowsVibration(demo = false))
+        channel.setSound(null, null)
+        assertFalse(channel.allowsVibration(demo = false))
+        assertTrue(channel.allowsVibration(demo = true))
+        channel.enableVibration(true)
+        assertTrue(channel.allowsVibration(demo = false))
+        assertFalse(null.allowsVibration(demo = false))
     }
 
     @Test
