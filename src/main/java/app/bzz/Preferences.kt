@@ -2,6 +2,7 @@ package app.bzz
 
 import android.content.*
 import android.media.AudioManager
+import android.net.Uri
 import android.os.*
 import android.provider.Settings
 import android.util.LruCache
@@ -864,6 +865,12 @@ fun Preferences(open: (String) -> Unit) {
         VibrationSetup(showAccessButton = false)
         TextButton({ open("guide") }, alignedTextButton) {
             Text(tr("View setup guide", "Revoir le guide"))
+        }
+        TextButton(
+            { ctx.open(Intent(Intent.ACTION_VIEW, Uri.parse("https://yboyer.dev/bzz/privacy"))) },
+            alignedTextButton,
+        ) {
+            Text(tr("Privacy policy", "Politique de confidentialité"))
         }
     }
     Box(full, contentAlignment = Alignment.Center) { Caption("Bzz 1.0 · GPLv3") }

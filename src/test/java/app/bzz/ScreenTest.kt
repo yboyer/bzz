@@ -142,6 +142,13 @@ class ScreenTest {
         ui.onNodeWithText("Exporter").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Importer").assertIsDisplayed()
         capture("settings-backup")
+        val privacy = ui.onNodeWithText("Politique de confidentialité").performScrollTo()
+        capture("settings-privacy")
+        privacy.assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        val intent = requireNotNull(shadowOf(current).nextStartedActivity)
+        assertEquals(android.content.Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://yboyer.dev/bzz/privacy", intent.dataString)
     }
 
     @Test
