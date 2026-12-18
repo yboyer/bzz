@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      bundle_only:
+        description: Build the first Play Console bundle without publishing
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -12,7 +17,9 @@ permissions:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: inputs.bundle_only || github.ref == 'refs/heads/main'
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,13 +38,45 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-      - run: >-
+      - if: ${{ !inputs.bundle_only }}
+        run: >-
           npm install --ignore-scripts --no-save --package-lock=false --min-release-age=0
           semantic-release@26.0.2 @semantic-release/exec@8.0.0 @yboyer/semantic-release-config@1.0.0
-      - run: ./node_modules/.bin/semantic-release
+      - name: Build signed bundle and prepare release
+        run: |
+          if [[ "${{ inputs.bundle_only }}" == "true" ]]; then
+            tag="$(gh release view --json tagName --jq .tagName)"
+            git diff --exit-code "$tag" HEAD -- src build.gradle settings.gradle gradle gradle.properties gradlew
+            bash .github/scripts/build-release.sh "${tag#v}"
+          else
+            ./node_modules/.bin/semantic-release
+          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: bundle
+        if: hashFiles('build/Bzz-*.aab') != ''
+        with:
+          name: play-bundle
+          path: build/Bzz-*.aab
+          retention-days: 7
+
+  publish:
+    needs: release
+    if: "!inputs.bundle_only && needs.release.outputs.artifact != ''"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: play-bundle
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.bzz
+          releaseFiles: Bzz-*.aab
+          tracks: internal
+          status: completed
