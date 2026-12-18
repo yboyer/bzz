@@ -1,0 +1,27 @@
+Two short buzzes for messages. One short buzz followed by a long one for email.
+
+With Bzz, you pick a vibration pattern for each app. When your phone buzzes in your pocket, you can decide whether to take it out.
+
+One rhythm for all your chat apps
+
+Group your messaging apps together so every chat message feels the same. To tell two apps apart by feel, put each in its own group. All other apps keep the default pattern.
+
+Tap out your own rhythm
+
+Try the 11 built-in vibration patterns or tap out a rhythm on the screen. Adjust the length of each buzz and pause, then test your pattern before saving it.
+
+Softer vibrations when your phone is unlocked
+
+Choose which groups should stop vibrating while you use your phone. On supported phones, you can also make them softer.
+
+When messages come in bursts, set a delay between vibrations from the same app.
+
+Why Bzz needs notification access
+
+Bzz uses this access to identify which app sent each notification. It never saves notification titles or content.
+
+By default, Bzz keeps the last 50 events on your phone. Turn off local history in Settings to clear those events and stop recording new ones.
+
+Bzz is free and open source. It works offline and has no ads. You can use it without creating an account.
+
+To try it, choose Double for messages and Short–long for email. Close your eyes and try both patterns.

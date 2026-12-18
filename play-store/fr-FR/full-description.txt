@@ -1,0 +1,27 @@
+Deux vibrations courtes pour les messages. Une courte puis une longue pour les e-mails.
+
+Avec Bzz, tu choisis un rythme pour chaque appli. Tu reconnais la notification au toucher et tu décides si tu veux sortir ton téléphone de ta poche.
+
+Un rythme pour toutes tes messageries
+
+Regroupe tes messageries pour que tous tes messages fassent vibrer ton téléphone de la même façon. Pour distinguer deux applis au toucher, place chacune dans son propre groupe. Les autres applis gardent le motif par défaut.
+
+Crée ton propre rythme
+
+Essaie les 11 motifs de vibration de Bzz ou tape ton propre rythme sur l’écran. Ajuste la durée de chaque vibration et des pauses. Teste le résultat avant de l’enregistrer.
+
+Des vibrations plus discrètes
+
+Quand ton téléphone est déverrouillé, tu peux couper les vibrations de certains groupes ou les adoucir sur les appareils compatibles.
+
+Si les messages arrivent en rafale, règle le délai entre deux vibrations d’une même appli.
+
+Pourquoi Bzz demande l’accès aux notifications
+
+Bzz utilise cet accès pour identifier l’appli qui envoie chaque notification. Il ne conserve ni le titre ni le contenu de tes notifications.
+
+Par défaut, Bzz garde les 50 derniers événements sur ton téléphone. Désactive l’historique dans les réglages pour effacer ces événements et arrêter leur enregistrement.
+
+Bzz est gratuit et open source. L’appli fonctionne hors ligne, sans publicité. Tu peux l’utiliser sans créer de compte.
+
+Pour ton premier essai, choisis « Double » pour tes messages et « Court-long » pour tes e-mails. Teste les deux motifs les yeux fermés.
