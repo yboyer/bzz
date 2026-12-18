@@ -3,6 +3,10 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      test_internal:
+        description: Publish build 4 to internal testing
+        type: boolean
+        default: false
       bundle_only:
         description: Build the first Play Console bundle without publishing
         type: boolean
@@ -67,7 +71,10 @@ jobs:
 
   publish:
     needs: release
-    if: "!inputs.bundle_only && needs.release.outputs.artifact != ''"
+    if: >-
+      needs.release.outputs.artifact != '' &&
+      ((!inputs.bundle_only && github.ref == 'refs/heads/main') ||
+       (inputs.bundle_only && inputs.test_internal && github.ref == 'refs/heads/ci/publish-to-google-play' && github.run_number == '4'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
