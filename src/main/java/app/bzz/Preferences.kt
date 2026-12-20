@@ -873,7 +873,12 @@ fun Preferences(open: (String) -> Unit) {
             Text(tr("Privacy policy", "Politique de confidentialité"))
         }
     }
-    Box(full, contentAlignment = Alignment.Center) { Caption("Bzz 1.0 · GPLv3") }
+    val versionName = remember(ctx) {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+    }
+    Box(full, contentAlignment = Alignment.Center) {
+        Caption("Bzz ${versionName.orEmpty()}")
+    }
 }
 
 @Composable
