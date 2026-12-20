@@ -522,7 +522,7 @@ private fun knownPackages(): Set<String>? {
 }
 
 @Composable
-fun Apps(key: String, activity: BzzActivity, contentPadding: PaddingValues) {
+fun Apps(key: String, activity: BzzActivity, scrollInsets: WindowInsets) {
     val c = Store.config
     val packages = knownPackages()
     val title = activity.intent.getStringExtra("title").orEmpty()
@@ -595,7 +595,7 @@ fun Apps(key: String, activity: BzzActivity, contentPadding: PaddingValues) {
         }
     }
     val inset = if (matches.isEmpty()) 0.dp else 8.dp
-    LazyColumn(full.expandHorizontally(inset), state = state, contentPadding = contentPadding) {
+    LazyColumn(full.expandHorizontally(inset), state = state) {
         if (matches.isEmpty())
             item {
                 Caption(
@@ -656,6 +656,7 @@ fun Apps(key: String, activity: BzzActivity, contentPadding: PaddingValues) {
                 Checkbox(selected, null, enabled = editable)
             }
         }
+        item { Spacer(Modifier.windowInsetsBottomHeight(scrollInsets)) }
     }
 }
 
