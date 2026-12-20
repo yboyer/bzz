@@ -15,6 +15,11 @@ android {
         versionCode = providers.gradleProperty('releaseVersionCode').getOrElse('1').toInteger()
         versionName = providers.gradleProperty('releaseVersionName').getOrElse('1.0.0')
     }
+    buildTypes {
+        release {
+            optimization { enable = true }
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
