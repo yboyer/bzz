@@ -2,7 +2,6 @@ package app.bzz
 
 import android.content.*
 import android.media.AudioManager
-import android.net.Uri
 import android.os.*
 import android.provider.Settings
 import android.util.LruCache
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import java.text.DateFormat
@@ -522,7 +522,7 @@ private fun knownPackages(): Set<String>? {
 }
 
 @Composable
-fun Apps(key: String, activity: BzzActivity, contentPadding: PaddingValues) {
+fun Apps(key: String, activity: BzzActivity, scrollInsets: WindowInsets) {
     val c = Store.config
     val packages = knownPackages()
     val title = activity.intent.getStringExtra("title").orEmpty()
@@ -595,7 +595,7 @@ fun Apps(key: String, activity: BzzActivity, contentPadding: PaddingValues) {
         }
     }
     val inset = if (matches.isEmpty()) 0.dp else 8.dp
-    LazyColumn(full.expandHorizontally(inset), state = state, contentPadding = contentPadding) {
+    LazyColumn(full.expandHorizontally(inset), state = state) {
         if (matches.isEmpty())
             item {
                 Caption(
@@ -656,6 +656,7 @@ fun Apps(key: String, activity: BzzActivity, contentPadding: PaddingValues) {
                 Checkbox(selected, null, enabled = editable)
             }
         }
+        item { Spacer(Modifier.windowInsetsBottomHeight(scrollInsets)) }
     }
 }
 
@@ -867,7 +868,7 @@ fun Preferences(open: (String) -> Unit) {
             Text(tr("View setup guide", "Revoir le guide"))
         }
         TextButton(
-            { ctx.open(Intent(Intent.ACTION_VIEW, Uri.parse("https://yboyer.dev/bzz/privacy"))) },
+            { ctx.open(Intent(Intent.ACTION_VIEW, "https://yboyer.dev/bzz/privacy".toUri())) },
             alignedTextButton,
         ) {
             Text(tr("Privacy policy", "Politique de confidentialité"))

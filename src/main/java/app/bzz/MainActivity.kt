@@ -71,8 +71,8 @@ abstract class BzzActivity : ComponentActivity() {
     @Composable abstract fun Content()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
         Store.init(this)
         setContent {
             val dark = isSystemInDarkTheme()
@@ -503,7 +503,7 @@ private fun Screen(
     val scrollInsets = windowInsets.only(WindowInsetsSides.Bottom)
     Scaffold(contentWindowInsets = windowInsets.exclude(scrollInsets)) { insets ->
         Box(
-            Modifier.fillMaxSize().padding(insets).imePadding(),
+            Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
             val pagePadding = 16.dp
@@ -542,7 +542,7 @@ private fun Screen(
                         }
                     } else if (page == "apps") {
                         Column(full.padding(horizontal = pagePadding)) {
-                            Apps(key, activity, scrollInsets.asPaddingValues())
+                            Apps(key, activity, scrollInsets)
                         }
                     } else
                         Column(
